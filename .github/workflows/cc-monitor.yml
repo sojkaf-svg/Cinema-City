@@ -1,0 +1,42 @@
+name: Cinema City program monitor (týden od 24. 12. 2026)
+
+on:
+  schedule:
+    # Časy v UTC (Praha v prosinci = UTC+1).
+    # 2.–23. 12. každou hodinu – kdyby program kvůli svátkům vyšel dřív než obvykle.
+    - cron: "7 * 2-23 12 *"
+    # Hlavní okno: po 21. 12. 10:00 UTC – út 22. 12. 12:00 UTC každých 15 minut.
+    - cron: "*/15 10-23 21 12 *"
+    - cron: "*/15 0-11 22 12 *"
+    # Záloha, kdyby to vyšlo o týden dřív: po 14. – út 15. 12. každých 15 minut.
+    - cron: "*/15 10-23 14 12 *"
+    - cron: "*/15 0-11 15 12 *"
+  workflow_dispatch: {}   # ruční spuštění – udělej hned po nasazení kvůli baseline
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cc-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run monitor
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TARGET_DATE: "2026-12-24"
+        run: python cc_monitor.py
+      - name: Commit log
+        run: |
+          git config user.name "cc-monitor"
+          git config user.email "cc-monitor@users.noreply.github.com"
+          git add cc_log.csv cc_state.json
+          git diff --cached --quiet || git commit -m "log $(date -u +%FT%TZ)"
+          git pull --rebase && git push
